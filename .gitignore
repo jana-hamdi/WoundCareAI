@@ -1,0 +1,53 @@
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Virtual Environment
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# Dataset - do not upload
+data/raw/
+data/processed/
+
+# Model weights - do not upload
+models/checkpoints/
+*.pth
+*.pt
+*.onnx
+
+# Generated outputs
+outputs/*
+!outputs/.gitkeep
+
+# Local database and patient records
+database/visits.csv
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.log
+project_structure.txt
+# Generated files
+outputs/
+project_structure.txt
+wound_with_coin.jpeg

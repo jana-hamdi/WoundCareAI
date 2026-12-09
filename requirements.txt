@@ -1,0 +1,23 @@
+# WoundCare AI — Python dependencies
+# Developed with Python 3.12.15.
+# Install in a virtual environment:
+#   python -m pip install -r requirements.txt
+#
+# PyTorch/CUDA builds vary by OS, Python and CUDA version. If GPU support is
+# required, install the matching torch + torchvision build using the official
+# PyTorch installation selector, then verify torch.cuda.is_available().
+
+numpy
+Pillow
+opencv-python
+python-dotenv
+inference-sdk
+torch
+torchvision
+segmentation-models-pytorch
+timm
+Flask
+Flask-SQLAlchemy
+Flask-Login
+Werkzeug
+pytest
