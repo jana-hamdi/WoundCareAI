@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wound analysis | WoundCare AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css"><script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="app-page">
+  <aside class="sidebar">
+    <a class="brand sidebar-brand" href="index.html"><span class="brand-mark"><i data-lucide="bandage"></i></span><span>WoundCare <b>AI</b></span></a>
+    <span class="side-label">DOCTOR WORKSPACE</span>
+    <nav class="side-nav">
+      <a href="doctor.html"><i data-lucide="layout-dashboard"></i> Overview</a>
+      <a href="doctor.html#patients"><i data-lucide="users"></i> My patients</a>
+      <a class="active" href="doctor-patient.html?id=WC-001"><i data-lucide="folder-heart"></i> Patient record</a>
+    </nav>
+    <div class="sidebar-bottom"><div class="help-card"><i data-lucide="clipboard-list"></i><b>Clinical analysis</b><span>Review documented measurements and tissue-color trends across visits.</span></div><a class="side-logout" href="login.html"><i data-lucide="log-out"></i> Sign out</a></div>
+  </aside>
+  <main class="app-main analysis-main">
+    <header class="app-topbar"><div><span class="eyebrow">LONGITUDINAL WOUND REVIEW</span><h1>Wound analysis</h1></div><a class="btn btn-outline btn-small" href="doctor-patient.html?id=WC-001"><i data-lucide="arrow-left"></i> Patient record</a></header>
+    <section class="analysis-patient-head">
+      <div class="profile-summary"><span class="large-avatar">AM</span><div><span class="eyebrow">PATIENT · WC-001</span><h2>Ahmed Mohamed</h2><p>Lower leg wound · Follow-up started 28 Nov 2026</p></div></div>
+      <span class="tag green">3 follow-ups recorded</span>
+    </section>
+    <div class="demo-banner"><i data-lucide="info"></i> Demonstration data for interface preview only. Measurements and tissue-color percentages are illustrative, not clinical findings.</div>
+
+    <section class="analysis-kpis">
+      <article class="analysis-kpi"><span>Latest estimated area</span><strong>7.8 <small>cm²</small></strong><em class="trend-down"><i data-lucide="trending-down"></i> 14.3% vs baseline</em></article>
+      <article class="analysis-kpi"><span>Baseline area</span><strong>9.1 <small>cm²</small></strong><small>28 Nov 2026</small></article>
+      <article class="analysis-kpi"><span>Latest red / pink share</span><strong>62<small>%</small></strong><small>Color distribution estimate</small></article>
+      <article class="analysis-kpi"><span>Latest calibration</span><strong class="kpi-word">Doctor</strong><small>Clinic measurement reference</small></article>
+    </section>
+
+    <section class="panel analysis-panel">
+      <div class="panel-heading"><div><span class="eyebrow">SIZE OVER TIME</span><h2>Estimated wound area</h2><p class="muted">Compare recorded area measurements across follow-up visits.</p></div><span class="tag clay">cm² · Approximate</span></div>
+      <div class="analysis-chart-wrap"><canvas id="areaTrendChart" aria-label="Illustrative wound area over time"></canvas></div>
+      <div class="chart-footnote"><i data-lucide="ruler"></i> Home-photo estimates depend on image quality and successful calibration. Clinic measurements may use a different method.</div>
+    </section>
+
+    <section class="panel analysis-panel">
+      <div class="panel-heading"><div><span class="eyebrow">TISSUE COLOR COMPOSITION</span><h2>Color distribution over time</h2><p class="muted">Track how the detected color proportions change from visit to visit.</p></div></div>
+      <div class="color-legend"><span><i class="legend-dot red"></i> Red / pink</span><span><i class="legend-dot yellow"></i> Yellow</span><span><i class="legend-dot dark"></i> Dark</span><span><i class="legend-dot other"></i> Other</span></div>
+      <div class="analysis-chart-wrap color-chart-wrap"><canvas id="colorTrendChart" aria-label="Illustrative tissue color distribution over time"></canvas></div>
+      <p class="chart-footnote"><i data-lucide="info"></i> Color groups are image-analysis categories. They do not independently confirm infection, tissue viability, or healing status.</p>
+    </section>
+
+    <section class="analysis-grid-two">
+      <article class="panel"><div class="panel-heading"><div><span class="eyebrow">LATEST VISIT</span><h2>Image review</h2></div><span class="tag clay">12 Dec 2026</span></div>
+        <div class="analysis-image-grid">
+          <figure><img src="https://images.unsplash.com/photo-1584982751601-97dcc096659c?auto=format&fit=crop&w=600&q=80" alt="Illustrative original image"><figcaption>Original</figcaption></figure>
+          <figure><img src="https://images.unsplash.com/photo-1559757175-0eb30cd8c063?auto=format&fit=crop&w=600&q=80" alt="Illustrative mask preview"><figcaption>Segmentation mask</figcaption></figure>
+          <figure><img src="https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=600&q=80" alt="Illustrative overlay preview"><figcaption>Overlay</figcaption></figure>
+        </div>
+        <div class="analysis-facts"><div><span>Pixel area</span><b>—</b></div><div><span>Area estimate</span><b>7.8 cm²</b></div><div><span>Calibration</span><b>Doctor</b></div></div>
+      </article>
+      <article class="panel"><div class="panel-heading"><div><span class="eyebrow">LATEST COLOR BREAKDOWN</span><h2>Detected proportions</h2></div></div>
+        <div class="color-bars analysis-color-bars"><div class="color-row"><span>Red / pink</span><div class="color-track"><div class="color-fill" style="width:62%"></div></div><b>62%</b></div><div class="color-row"><span>Yellow</span><div class="color-track"><div class="color-fill yellow" style="width:24%"></div></div><b>24%</b></div><div class="color-row"><span>Dark</span><div class="color-track"><div class="color-fill dark" style="width:8%"></div></div><b>8%</b></div><div class="color-row"><span>Other</span><div class="color-track"><div class="color-fill other" style="width:6%"></div></div><b>6%</b></div></div>
+        <div class="analysis-note"><i data-lucide="clipboard-check"></i><p><b>Review reminder</b><br>Interpret these proportions alongside the wound appearance, symptoms, examination, and the patient's clinical history.</p></div>
+      </article>
+    </section>
+
+    <section class="panel"><div class="panel-heading"><div><span class="eyebrow">VISIT-BY-VISIT RECORD</span><h2>Measurement history</h2></div><a class="btn btn-outline btn-small" href="doctor-patient.html?id=WC-001">Open patient notes <i data-lucide="arrow-up-right"></i></a></div>
+      <div class="table-wrap"><table class="data-table analysis-table"><thead><tr><th>Visit date</th><th>Area</th><th>Red / pink</th><th>Yellow</th><th>Dark</th><th>Calibration</th><th>Review</th></tr></thead><tbody>
+        <tr><td>28 Nov 2026</td><td>9.1 cm²</td><td>55%</td><td>30%</td><td>10%</td><td>Clinic</td><td><span class="tag">Baseline</span></td></tr>
+        <tr><td>05 Dec 2026</td><td>8.4 cm²</td><td>59%</td><td>27%</td><td>9%</td><td>Coin</td><td><span class="tag clay">Home photo</span></td></tr>
+        <tr><td>12 Dec 2026</td><td>7.8 cm²</td><td>62%</td><td>24%</td><td>8%</td><td>Doctor</td><td><span class="tag green">Latest</span></td></tr>
+      </tbody></table></div>
+    </section>
+    <section class="panel analysis-notes-panel"><div class="panel-heading"><div><span class="eyebrow">CLINICAL CONTEXT</span><h2>Doctor's interpretation</h2></div></div><p class="muted">Use this area to document your clinical interpretation after reviewing the images, measurements, and patient symptoms. Review these measurements alongside the clinical examination.</p><a class="btn btn-primary" href="doctor-patient.html?id=WC-001#patientClinicForm">Add clinical note <i data-lucide="notebook-pen"></i></a></section>
+    <footer class="app-footer">WoundCare AI</footer>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script><script src="js/doctor-analysis.js"></script><script>lucide.createIcons();</script>
+</body></html>
