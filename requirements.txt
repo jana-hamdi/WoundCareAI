@@ -21,3 +21,5 @@ Flask-SQLAlchemy
 Flask-Login
 Werkzeug
 pytest
+Flask-WTF
+Flask-Login
