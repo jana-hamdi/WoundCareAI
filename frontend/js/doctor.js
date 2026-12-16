@@ -1,41 +1,168 @@
-let patientRecords = [
-  {id:'WC-001', name:'Ahmed Mohamed', last_visit:'12 Dec 2026', latest_area_cm2:7.8, review_status:'Awaiting review'},
-  {id:'WC-002', name:'Mariam Ali', last_visit:'10 Dec 2026', latest_area_cm2:4.6, review_status:'Up to date'},
-  {id:'WC-003', name:'Omar Hassan', last_visit:'08 Dec 2026', latest_area_cm2:6.2, review_status:'Awaiting review'}
-];
+
+let patientRecords = [];
+
 async function loadDoctorData() {
-  try {
-    const data = await apiRequest('/doctor/dashboard');
-    patientRecords = data.patients || patientRecords;
-    document.getElementById('patientCount').textContent = data.patient_count ?? patientRecords.length;
-    document.getElementById('monthlyVisits').textContent = data.monthly_visits ?? '—';
-    document.getElementById('pendingReviews').textContent = data.pending_reviews ?? '—';
-  } catch (error) {
-    document.getElementById('patientCount').textContent = patientRecords.length;
-    document.getElementById('monthlyVisits').textContent = '—';
-    document.getElementById('pendingReviews').textContent = '—';
-  }
-  renderPatients(patientRecords);
+    const body = document.getElementById('patientRows');
+
+    body.innerHTML =
+        '<tr><td colspan="5">Loading patients...</td></tr>';
+
+    try {
+        const data = await apiRequest('/doctor/dashboard');
+
+        patientRecords = data.patients || [];
+
+        document.getElementById('patientCount').textContent =
+            data.patient_count ?? patientRecords.length;
+
+        document.getElementById('monthlyVisits').textContent =
+            data.monthly_visits ?? '—';
+
+        document.getElementById('pendingReviews').textContent =
+            data.pending_reviews ?? '—';
+
+        renderPatients(patientRecords);
+
+    } catch (error) {
+        body.innerHTML =
+            `<tr><td colspan="5">${error.message}</td></tr>`;
+
+        document.getElementById('patientCount').textContent = '—';
+        document.getElementById('monthlyVisits').textContent = '—';
+        document.getElementById('pendingReviews').textContent = '—';
+    }
 }
+
 function renderPatients(records) {
-  const body = document.getElementById('patientRows');
-  if (!records.length) { body.innerHTML = '<tr><td colspan="5" class="table-empty">No patient records found.</td></tr>'; return; }
-  body.innerHTML = records.map(patient => `<tr><td>${patient.name || 'Patient'}</td><td>${patient.last_visit || '—'}</td><td>${formatArea(patient.latest_area_cm2)}</td><td>${patient.review_status || 'Up to date'}</td><td><a class="text-link" href="doctor-patient.html?id=${encodeURIComponent(patient.id)}">Open patient <i data-lucide="arrow-up-right"></i></a></td></tr>`).join('');
-  document.getElementById('clinicPatient').innerHTML = '<option value="">Select a patient</option>' + records.map(p => `<option value="${p.id}">${p.name || `Patient ${p.id}`}</option>`).join('');
-  if (window.lucide) lucide.createIcons();
+    const body = document.getElementById('patientRows');
+
+    body.replaceChildren();
+
+    if (!records.length) {
+        body.innerHTML =
+            '<tr><td colspan="5">No assigned patients found.</td></tr>';
+        return;
+    }
+
+    records.forEach(patient => {
+        const row = document.createElement('tr');
+
+        const values = [
+            patient.name || 'Patient',
+            patient.last_visit
+                ? formatDate(patient.last_visit)
+                : '—',
+            formatArea(patient.latest_area_cm2),
+            patient.review_status || 'Up to date'
+        ];
+
+        values.forEach(value => {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.appendChild(cell);
+        });
+
+        const actionCell = document.createElement('td');
+        const link = document.createElement('a');
+
+        link.className = 'text-link';
+        link.textContent = 'Open patient';
+
+        link.href =
+            `doctor-patient.html?id=${encodeURIComponent(patient.id)}`;
+
+        actionCell.appendChild(link);
+        row.appendChild(actionCell);
+
+        body.appendChild(row);
+    });
+
+    const select = document.getElementById('clinicPatient');
+
+    select.replaceChildren();
+
+    const defaultOption = document.createElement('option');
+    defaultOption.value = '';
+    defaultOption.textContent = 'Select a patient';
+
+    select.appendChild(defaultOption);
+
+    patientRecords.forEach(patient => {
+        const option = document.createElement('option');
+
+        option.value = patient.id;
+        option.textContent = patient.name;
+
+        select.appendChild(option);
+    });
 }
-document.getElementById('patientSearch')?.addEventListener('input', event => {
-  const term = event.target.value.toLowerCase();
-  renderPatients(patientRecords.filter(p => (p.name || '').toLowerCase().includes(term) || String(p.id).toLowerCase().includes(term)));
-});
-document.getElementById('clinicForm')?.addEventListener('submit', async event => {
-  event.preventDefault();
-  const message = document.getElementById('clinicMessage');
-  const payload = { patient_id:document.getElementById('clinicPatient').value, doctor_length_cm:Number(document.getElementById('woundLength').value), doctor_width_cm:Number(document.getElementById('woundWidth').value), doctor_notes:document.getElementById('doctorNotes').value, calibration_method:'doctor' };
-  message.textContent = 'Saving visit…';
-  try {
-    await apiRequest('/visits/clinic', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    message.textContent = 'Visit saved.'; event.target.reset(); loadDoctorData();
-  } catch (error) { message.textContent = `${error.message}.`; }
-});
+
+document.getElementById('patientSearch')?.addEventListener(
+    'input',
+    event => {
+        const term = event.target.value.toLowerCase();
+
+        const filtered = patientRecords.filter(patient =>
+            (patient.name || '').toLowerCase().includes(term) ||
+            String(patient.id).toLowerCase().includes(term)
+        );
+
+        renderPatients(filtered);
+    }
+);
+
+document.getElementById('clinicForm')?.addEventListener(
+    'submit',
+    async event => {
+        event.preventDefault();
+
+        const message = document.getElementById('clinicMessage');
+
+        const patientId =
+            document.getElementById('clinicPatient').value;
+
+        const length =
+            Number(document.getElementById('woundLength').value);
+
+        const width =
+            Number(document.getElementById('woundWidth').value);
+
+        if (!patientId || length <= 0 || width <= 0) {
+            message.textContent =
+                'Please select a patient and enter valid measurements.';
+            return;
+        }
+
+        const payload = {
+            patient_id: patientId,
+            doctor_length_cm: length,
+            doctor_width_cm: width,
+            doctor_notes:
+                document.getElementById('doctorNotes').value,
+            calibration_method: 'doctor'
+        };
+
+        message.textContent = 'Saving clinic visit...';
+
+        try {
+            await apiRequest('/visits/clinic', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            message.textContent = 'Clinic visit saved successfully.';
+
+            event.target.reset();
+
+            await loadDoctorData();
+
+        } catch (error) {
+            message.textContent = error.message;
+        }
+    }
+);
+
 loadDoctorData();
