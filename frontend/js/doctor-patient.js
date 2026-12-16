@@ -1,35 +1,35 @@
 
-const queryPatientId =
-    new URLSearchParams(location.search).get('id');
+const patientId =
+    new URLSearchParams(window.location.search).get('id');
 
-let progressChart = null;
+let patientProgressChart = null;
 
 async function loadPatientRecord() {
     const message = document.getElementById('recordMessage');
 
-    if (!queryPatientId) {
+    if (!patientId) {
         message.textContent = 'Patient ID is missing.';
         return;
     }
 
     try {
         const data = await apiRequest(
-            `/doctor/patients/${encodeURIComponent(queryPatientId)}`
+            `/doctor/patients/${encodeURIComponent(patientId)}`
         );
 
         const patient = data.patient || {};
         const visits = data.visits || [];
 
-        document.querySelector('.profile-summary h2').textContent =
+        document.getElementById('patientName').textContent =
             patient.name || 'Patient';
 
-        document.querySelector('.profile-summary p').textContent =
-            `Patient ID: ${patient.id || queryPatientId}`;
+        document.getElementById('patientId').textContent =
+            patient.id || patientId;
 
-        updatePatientStats(patient, visits);
-        renderPatientTimeline(visits);
+        renderPatientStats(visits);
         renderLatestVisit(visits[0]);
-        renderProgressChart(visits);
+        renderTimeline(visits);
+        renderProgress(visits);
 
     } catch (error) {
         message.textContent =
@@ -37,35 +37,107 @@ async function loadPatientRecord() {
     }
 }
 
-function updatePatientStats(patient, visits) {
+
+// Patient statistics
+function renderPatientStats(visits) {
     const latest = visits[0];
 
-    const cards = document.querySelectorAll(
-        '.app-main > .stats-grid .stat-card'
-    );
+    document.getElementById('recordVisitCount').textContent =
+        visits.length;
 
-    if (cards.length >= 3) {
-        cards[0].querySelector('strong').textContent = visits.length;
+    document.getElementById('recordLatestArea').textContent =
+        formatArea(latest?.area_cm2);
 
-        cards[1].querySelector('strong').textContent =
-            formatArea(latest?.area_cm2);
+    const baseline = visits[visits.length - 1]?.area_cm2;
+    const current = latest?.area_cm2;
 
-        const baseline = visits[visits.length - 1]?.area_cm2;
-        const current = latest?.area_cm2;
+    let change = 'Not available';
 
-        let change = 'Not available';
-
-        if (baseline > 0 && current != null) {
-            change =
-                `${(((current - baseline) / baseline) * 100).toFixed(1)}%`;
-        }
-
-        cards[2].querySelector('strong').textContent = change;
+    if (
+        baseline !== null &&
+        baseline !== undefined &&
+        baseline > 0 &&
+        current !== null &&
+        current !== undefined
+    ) {
+        change =
+            `${(((current - baseline) / baseline) * 100).toFixed(1)}%`;
     }
+
+    document.getElementById('recordAreaChange').textContent = change;
 }
 
-function renderPatientTimeline(visits) {
-    const timeline = document.querySelector('.timeline');
+
+// Latest visit images and metrics
+function renderLatestVisit(visit) {
+    if (!visit) return;
+
+    const imageElements = {
+        original: document.getElementById('originalImage'),
+        mask: document.getElementById('maskImage'),
+        overlay: document.getElementById('overlayImage')
+    };
+
+    Object.entries(imageElements).forEach(([type, element]) => {
+        const url = getImageUrl(visit, type);
+
+        if (url) {
+            element.src = url;
+            element.hidden = false;
+        } else {
+            element.removeAttribute('src');
+            element.hidden = true;
+        }
+    });
+
+    document.getElementById('recordPixelArea').textContent =
+        visit.pixel_area ?? 'Not available';
+
+    document.getElementById('recordArea').textContent =
+        formatArea(visit.area_cm2);
+
+    document.getElementById('recordCalibration').textContent =
+        visit.calibration_method || '—';
+
+    document.getElementById('recordCalibrationStatus').textContent =
+        visit.calibration_status || '—';
+
+    renderColors(visit.color_distribution || {});
+}
+
+
+// Descriptive color percentages
+function renderColors(colors) {
+    const values = [
+        ['redPink', colors.red_pink],
+        ['yellow', colors.yellow],
+        ['dark', colors.dark],
+        ['other', colors.other]
+    ];
+
+    values.forEach(([name, value]) => {
+        const number = Number(value);
+
+        const text = document.getElementById(`color-${name}`);
+        const bar = document.getElementById(`bar-${name}`);
+
+        if (value === null || value === undefined) {
+            text.textContent = 'Not available';
+            bar.style.width = '0%';
+            return;
+        }
+
+        const percentage = Math.max(0, Math.min(100, number));
+
+        text.textContent = `${number.toFixed(1)}%`;
+        bar.style.width = `${percentage}%`;
+    });
+}
+
+
+// Visit timeline
+function renderTimeline(visits) {
+    const timeline = document.getElementById('visitTimeline');
 
     timeline.replaceChildren();
 
@@ -79,85 +151,63 @@ function renderPatientTimeline(visits) {
         item.className = 'timeline-item';
 
         const title = document.createElement('b');
+
         title.textContent =
-            visit.capture_method === 'doctor_camera'
+            getVisitKind(visit) === 'clinic'
                 ? 'Clinic visit'
                 : 'Home photo follow-up';
 
         const date = document.createElement('small');
+
         date.textContent =
             `${formatDate(visit.created_at)} · ${formatArea(visit.area_cm2)}`;
 
         const note = document.createElement('p');
-        note.textContent = visit.doctor_notes || 'No notes recorded.';
+
+        note.textContent =
+            visit.doctor_notes || 'No clinical notes recorded.';
 
         item.append(title, date, note);
         timeline.appendChild(item);
     });
 }
 
-function renderLatestVisit(visit) {
-    if (!visit) return;
 
-    const images = document.querySelectorAll('.image-compare img');
+// Area chart: only calibrated visits with cm² values
+function renderProgress(visits) {
+    const canvas =
+        document.getElementById('patientProgressChart');
 
-    const urls = [
-        visit.original_image_url,
-        visit.mask_url,
-        visit.overlay_url
-    ];
-
-    images.forEach((image, index) => {
-        image.removeAttribute('src');
-
-        if (urls[index]) {
-            image.src = urls[index];
-        }
-    });
-
-    const metrics = document.querySelectorAll(
-        '.image-compare + .result-metrics .metric-chip b'
-    );
-
-    if (metrics.length >= 3) {
-        metrics[0].textContent = visit.pixel_area ?? 'Not available';
-        metrics[1].textContent = formatArea(visit.area_cm2);
-        metrics[2].textContent = visit.calibration_method || '—';
-    }
-}
-
-function renderProgressChart(visits) {
-    const canvas = document.getElementById('patientProgressChart');
-
-    if (!window.Chart || !canvas) return;
+    if (!canvas || !window.Chart) return;
 
     const validVisits = [...visits]
         .filter(visit => visit.area_cm2 != null)
         .reverse();
 
-    if (progressChart) {
-        progressChart.destroy();
+    if (patientProgressChart) {
+        patientProgressChart.destroy();
     }
 
-    progressChart = new Chart(canvas, {
+    patientProgressChart = new Chart(canvas, {
         type: 'line',
 
         data: {
-            labels: validVisits.map(
-                visit => formatDate(visit.created_at)
+            labels: validVisits.map(visit =>
+                formatDate(visit.created_at)
             ),
 
             datasets: [{
                 label: 'Estimated wound area (cm²)',
 
-                data: validVisits.map(
-                    visit => Number(visit.area_cm2)
+                data: validVisits.map(visit =>
+                    Number(visit.area_cm2)
                 ),
 
                 borderColor: '#9b5f45',
-                backgroundColor: 'rgba(155,95,69,0.12)',
+                backgroundColor: 'rgba(155,95,69,.12)',
                 fill: true,
-                tension: 0.35
+                tension: .35,
+                pointRadius: 4
             }]
         },
 
@@ -173,7 +223,6 @@ function renderProgressChart(visits) {
 
             scales: {
                 y: {
-                    beginAtZero: false,
                     title: {
                         display: true,
                         text: 'Area (cm²)'
@@ -184,6 +233,8 @@ function renderProgressChart(visits) {
     });
 }
 
+
+// Save a clinic visit
 document.getElementById('patientClinicForm')
     ?.addEventListener('submit', async event => {
 
@@ -200,12 +251,12 @@ document.getElementById('patientClinicForm')
 
         if (length <= 0 || width <= 0) {
             message.textContent =
-                'Enter valid wound measurements.';
+                'Enter valid length and width measurements.';
             return;
         }
 
         const payload = {
-            patient_id: queryPatientId,
+            patient_id: patientId,
             doctor_length_cm: length,
             doctor_width_cm: width,
             doctor_notes:
@@ -224,7 +275,8 @@ document.getElementById('patientClinicForm')
                 body: JSON.stringify(payload)
             });
 
-            message.textContent = 'Visit saved successfully.';
+            message.textContent =
+                'Clinic visit saved successfully.';
 
             event.target.reset();
 
