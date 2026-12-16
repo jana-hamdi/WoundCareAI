@@ -1,0 +1,312 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Wound analysis | WoundCare AI</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="app-page">
+
+    <aside class="sidebar">
+        <a class="brand sidebar-brand" href="index.html">
+            <span class="brand-mark"><i data-lucide="bandage"></i></span>
+            <span>WoundCare <b>AI</b></span>
+        </a>
+
+        <span class="side-label">DOCTOR WORKSPACE</span>
+
+        <nav class="side-nav">
+            <a href="doctor.html">
+                <i data-lucide="layout-dashboard"></i> Overview
+            </a>
+
+            <a href="doctor.html#patients">
+                <i data-lucide="users"></i> My patients
+            </a>
+
+            <a class="active" href="doctor-patient.html">
+                <i data-lucide="folder-heart"></i> Patient record
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="help-card">
+                <i data-lucide="clipboard-list"></i>
+                <b>Clinical analysis</b>
+                <span>Review measurements and descriptive color trends across visits.</span>
+            </div>
+
+            <a class="side-logout" href="login.html">
+                <i data-lucide="log-out"></i> Sign out
+            </a>
+        </div>
+    </aside>
+
+
+    <main class="app-main analysis-main">
+
+        <header class="app-topbar">
+            <div>
+                <span class="eyebrow">LONGITUDINAL WOUND REVIEW</span>
+                <h1>Wound analysis</h1>
+            </div>
+
+            <a class="btn btn-outline btn-small" id="backToPatient" href="doctor.html">
+                <i data-lucide="arrow-left"></i> Patient record
+            </a>
+        </header>
+
+
+        <section class="analysis-patient-head">
+
+            <div class="profile-summary">
+                <span class="large-avatar">P</span>
+
+                <div>
+                    <span class="eyebrow">
+                        PATIENT · <span id="analysisPatientId">—</span>
+                    </span>
+
+                    <h2 id="analysisPatientName">Loading patient...</h2>
+
+                    <p>Wound follow-up record</p>
+                </div>
+            </div>
+
+        </section>
+
+
+        <p class="form-message" id="analysisMessage" role="status"></p>
+
+
+        <!-- Summary -->
+        <section class="analysis-kpis">
+
+            <article class="analysis-kpi">
+                <span>Latest estimated area</span>
+                <strong id="analysisLatestArea">—</strong>
+                <small>Approximate measurement</small>
+            </article>
+
+            <article class="analysis-kpi">
+                <span>Baseline area</span>
+                <strong id="analysisBaselineArea">—</strong>
+                <small>Earliest available measurement</small>
+            </article>
+
+            <article class="analysis-kpi">
+                <span>Latest red / pink share</span>
+                <strong id="analysisRedPink">—</strong>
+                <small>Descriptive color estimate</small>
+            </article>
+
+            <article class="analysis-kpi">
+                <span>Latest calibration</span>
+                <strong class="kpi-word" id="analysisCalibration">—</strong>
+                <small>Measurement method</small>
+            </article>
+
+        </section>
+
+
+        <!-- Area trend -->
+        <section class="panel analysis-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">SIZE OVER TIME</span>
+                    <h2>Estimated wound area</h2>
+                    <p class="muted">
+                        Compare available area measurements across visits.
+                    </p>
+                </div>
+
+                <span class="tag clay">cm² · Approximate</span>
+            </div>
+
+            <div class="analysis-chart-wrap">
+                <canvas id="areaTrendChart"></canvas>
+            </div>
+
+            <p class="chart-footnote">
+                Home-photo estimates depend on image quality and successful calibration.
+            </p>
+
+        </section>
+
+
+        <!-- Color trend -->
+        <section class="panel analysis-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">COLOR COMPOSITION</span>
+                    <h2>Descriptive color distribution</h2>
+                    <p class="muted">
+                        Track detected color proportions across available visits.
+                    </p>
+                </div>
+            </div>
+
+            <div class="color-legend">
+                <span><i class="legend-dot red"></i> Red / pink</span>
+                <span><i class="legend-dot yellow"></i> Yellow</span>
+                <span><i class="legend-dot dark"></i> Dark</span>
+                <span><i class="legend-dot other"></i> Other</span>
+            </div>
+
+            <div class="analysis-chart-wrap color-chart-wrap">
+                <canvas id="colorTrendChart"></canvas>
+            </div>
+
+            <p class="chart-footnote">
+                Color groups are image-analysis categories. They do not confirm infection, tissue viability, or healing status.
+            </p>
+
+        </section>
+
+
+        <!-- Latest images -->
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">LATEST VISIT</span>
+                    <h2>Image review</h2>
+                </div>
+            </div>
+
+            <div class="analysis-image-grid">
+
+                <figure>
+                    <img id="analysisOriginal" alt="Original wound image" hidden>
+                    <figcaption>Original</figcaption>
+                </figure>
+
+                <figure>
+                    <img id="analysisMask" alt="Wound segmentation mask" hidden>
+                    <figcaption>Segmentation mask</figcaption>
+                </figure>
+
+                <figure>
+                    <img id="analysisOverlay" alt="Wound overlay" hidden>
+                    <figcaption>Overlay</figcaption>
+                </figure>
+
+            </div>
+
+            <div class="analysis-facts">
+
+                <div>
+                    <span>Pixel area</span>
+                    <b id="analysisPixelArea">—</b>
+                </div>
+
+                <div>
+                    <span>Area estimate</span>
+                    <b id="analysisArea">—</b>
+                </div>
+
+                <div>
+                    <span>Calibration</span>
+                    <b id="analysisMethod">—</b>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- Visit history -->
+        <section class="panel">
+
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">VISIT-BY-VISIT RECORD</span>
+                    <h2>Measurement history</h2>
+                </div>
+            </div>
+
+            <div class="table-wrap">
+
+                <table class="data-table analysis-table">
+
+                    <thead>
+                        <tr>
+                            <th>Visit date</th>
+                            <th>Area</th>
+                            <th>Red / pink</th>
+                            <th>Yellow</th>
+                            <th>Dark</th>
+                            <th>Calibration</th>
+                            <th>Visit type</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="analysisVisitRows">
+                        <tr>
+                            <td colspan="7">Loading visit history...</td>
+                        </tr>
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </section>
+
+
+        <section class="panel analysis-notes-panel">
+
+            <div class="panel-heading">
+                <div>
+                    <span class="eyebrow">CLINICAL CONTEXT</span>
+                    <h2>Doctor's interpretation</h2>
+                </div>
+            </div>
+
+            <p class="muted">
+                Review these results alongside the patient's symptoms, physical examination, and clinical history. The analysis does not provide a diagnosis.
+            </p>
+
+            <a class="btn btn-primary" id="addClinicalNote" href="doctor.html#analysis">
+                Add clinical note
+                <i data-lucide="notebook-pen"></i>
+            </a>
+
+        </section>
+
+
+        <footer class="app-footer">WoundCare AI</footer>
+
+    </main>
+
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/doctor-analysis.js"></script>
+
+    <script>
+        const id = new URLSearchParams(location.search).get('id');
+
+        if (id) {
+            document.getElementById('backToPatient').href =
+                `doctor-patient.html?id=${encodeURIComponent(id)}`;
+
+            document.getElementById('addClinicalNote').href =
+                `doctor-patient.html?id=${encodeURIComponent(id)}#patientClinicForm`;
+        }
+
+        lucide.createIcons();
+    </script>
+
+</body>
+</html>

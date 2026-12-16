@@ -1,0 +1,107 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Visit history | WoundCare AI</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+
+<body class="app-page">
+
+    <aside class="sidebar">
+        <a class="brand sidebar-brand" href="index.html">
+            <span class="brand-mark"><i data-lucide="bandage"></i></span>
+            <span>WoundCare <b>AI</b></span>
+        </a>
+
+        <span class="side-label">PATIENT WORKSPACE</span>
+
+        <nav class="side-nav">
+            <a href="patient.html">
+                <i data-lucide="layout-dashboard"></i> Overview
+            </a>
+            <a href="patient.html#upload">
+                <i data-lucide="image-plus"></i> New photo
+            </a>
+            <a class="active" href="patient-history.html">
+                <i data-lucide="history"></i> Visit history
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="help-card">
+                <i data-lucide="messages-square"></i>
+                <b>Need help?</b>
+                <span>Contact your care team for questions about your wound.</span>
+            </div>
+
+            <a class="side-logout" href="login.html">
+                <i data-lucide="log-out"></i> Sign out
+            </a>
+        </div>
+    </aside>
+
+    <main class="app-main">
+
+        <header class="app-topbar">
+            <div>
+                <span class="eyebrow">PATIENT WORKSPACE</span>
+                <h1>Visit history</h1>
+            </div>
+        </header>
+
+        <section class="page-intro">
+            <div>
+                <span class="eyebrow">YOUR RECORD</span>
+                <h2>Every visit, <em>in one timeline.</em></h2>
+                <p>Review the images and estimated measurements saved during your follow-up visits.</p>
+            </div>
+
+            <a class="btn btn-primary" href="patient.html#upload">
+                Upload new photo
+                <i data-lucide="arrow-up-right"></i>
+            </a>
+        </section>
+
+        <section class="panel">
+
+            <div class="history-toolbar">
+                <div>
+                    <h2>All visits</h2>
+                    <p class="muted">
+                        A chronological record of wound follow-up.
+                    </p>
+                </div>
+
+                <select class="filter-select" id="historyFilter">
+                    <option value="all">All visits</option>
+                    <option value="home">Home photo</option>
+                    <option value="clinic">Clinic visit</option>
+                </select>
+            </div>
+
+            <div class="visit-list" id="historyList">
+                Loading visit history...
+            </div>
+
+        </section>
+
+        <footer class="app-footer">
+            WoundCare AI · Clinical follow-up
+        </footer>
+
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/patient-history.js"></script>
+    <script>lucide.createIcons();</script>
+
+</body>
+</html>
