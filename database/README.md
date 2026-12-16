@@ -49,6 +49,23 @@ Links a wound to a patient and its location on the body.
 | `patient_id` | INTEGER | FK → `patients` |
 | `body_location` | TEXT | Where the wound is on the body |
 
+### `calibration_profiles`
+Clinic calibration profile. It belongs to **one wound** (not to a visit, and not to the whole patient). The first clinic visit creates it from the doctor's measured length and width, and later clinic visits of the same wound reuse it.
+
+| Column | Type | Notes |
+|---|---|---|
+| `calibration_id` | INTEGER | PK, AUTOINCREMENT |
+| `wound_id` | INTEGER | FK → `wounds`, NOT NULL |
+| `pixels_per_cm_x` | REAL | Pixels per cm (horizontal) |
+| `pixels_per_cm_y` | REAL | Pixels per cm (vertical) |
+| `calibration_status` | TEXT | e.g. `valid` / `needs_review` / `invalid` |
+| `reference_length_cm` | REAL | Doctor-measured length |
+| `reference_width_cm` | REAL | Doctor-measured width |
+| `created_at` | TEXT | Defaults to the time of insertion |
+| `is_active` | INTEGER | `1` = active profile, `0` = old profile (kept for history) |
+
+Only **one active profile per wound** is allowed (enforced by a partial unique index).
+
 ### `visits`
 Each visit for a given wound.
 
@@ -57,6 +74,10 @@ Each visit for a given wound.
 | `visit_id` | INTEGER | PK, AUTOINCREMENT |
 | `wound_id` | INTEGER | FK → `wounds` |
 | `visit_date` | TEXT | Format: `YYYY-MM-DD HH:MM:SS` |
+| `capture_method` | TEXT | `home` or `clinic` |
+| `calibration_method` | TEXT | `coin`, `doctor_measurement` or `none` |
+| `calibration_status` | TEXT | Status of the calibration used for this visit |
+| `clinic_calibration_id` | INTEGER | FK → `calibration_profiles`, nullable. Profile used by clinic visits (audit trail) |
 | `original_image_path` | TEXT | Path to the original image |
 | `mask_path` | TEXT | Path to the mask |
 | `overlay_path` | TEXT | Path to the overlay |
@@ -65,38 +86,31 @@ Each visit for a given wound.
 | `color_distribution` | TEXT | JSON, e.g. `{"red":60,"yellow":30,"black":10}` |
 | `doctor_notes` | TEXT | Doctor's notes |
 
-### `calibration_profiles`
-Calibration data, **one per visit** (1:1 relationship).
-
-| Column | Type | Notes |
-|---|---|---|
-| `calibration_id` | INTEGER | PK, AUTOINCREMENT |
-| `visit_id` | INTEGER | FK → `visits`, UNIQUE |
-| `method` | TEXT | Calibration method |
-| `status` | TEXT | Calibration status |
-| `pixels_per_cm` | REAL | Pixels per centimeter |
-
 ## 3. Relationships
 
 ```
 doctors  1 ──< N  doctor_patient  N >── 1  patients
 patients 1 ──< N  wounds
 wounds   1 ──< N  visits
-visits   1 ──── 1  calibration_profiles
+wounds   1 ──< N  calibration_profiles   (one active per wound)
+calibration_profiles 1 ──< N visits     (clinic visits only, optional)
 ```
 
 - A doctor can follow many patients, and a patient can be followed by many doctors (many-to-many through `doctor_patient`).
 - A patient can have many wounds, and a wound can have many visits.
-- Each visit has exactly one calibration profile.
+- Calibration belongs to a **wound**: each wound has one active clinic calibration profile, and different wounds of the same patient have separate profiles.
+- A clinic visit stores the `clinic_calibration_id` it used, so results can be audited. A home visit uses coin calibration for its own image and never references a clinic profile.
 - All foreign keys use `ON DELETE CASCADE`: deleting a patient also deletes their wounds and visits.
 
 ## 4. Design Decisions
 
 - **Access control:** SQLite has no user roles, so permissions are enforced through the `doctor_patient` table. Every query that returns patient data must `JOIN` it using the logged-in doctor's `doctor_id`.
-- **Calibration:** `method` and `status` live in `calibration_profiles` instead of being repeated in `visits`.
+- **Calibration per wound:** the clinic profile is created once from the doctor's measurements and reused by later clinic visits. Each visit also records which `calibration_method` / `calibration_status` it used.
+- **Safety rules in the schema:** a home visit cannot reference a clinic profile, and a visit can only reference a profile of its own wound (trigger).
+- **Recalibration:** if the capture setup changes, set the old profile `is_active = 0` and insert a new one. Never silently reuse an invalid scale.
 - **Passwords:** only `password_hash` is stored, never the plain password.
 - **Dates:** stored as TEXT in ISO format so sorting by date works correctly.
-- **Indexes:** added on patient name, `wounds.patient_id`, and `visits(wound_id, visit_date)` to speed up search and date ordering.
+- **Indexes:** added on patient name, `wounds.patient_id`, and `visits(wound_id, visit_date)`, and `calibration_profiles(wound_id)` to speed up search and date ordering.
 
 ## 5. Creating the Database
 
@@ -115,6 +129,8 @@ From the VS Code terminal (PowerShell), in the project root:
    python -c "import sqlite3; c=sqlite3.connect('database/woundcare.db'); print(c.execute('select name from sqlite_master').fetchall())"
    ```
    You should see the six tables, plus `sqlite_sequence` and the indexes. This is expected.
+
+> **Schema changed?** `CREATE TABLE IF NOT EXISTS` does not modify existing tables. If you already created `woundcare.db` from an older `schema.sql`, delete `database/woundcare.db` and run step 2 again (only safe while it holds no real data).
 
 > To browse the tables visually, open `woundcare.db` in DB Browser for SQLite or the SQLite extension in VS Code.
 
