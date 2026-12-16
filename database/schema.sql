@@ -33,33 +33,73 @@ CREATE TABLE IF NOT EXISTS wounds (
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS visits (
-    visit_id            INTEGER PRIMARY KEY AUTOINCREMENT,
+-- Clinic calibration profile: belongs to ONE wound (not to a visit, not to the whole patient).
+-- Created by the first clinic visit from the doctor's measured length/width,
+-- then reused by later clinic visits of the same wound.
+CREATE TABLE IF NOT EXISTS calibration_profiles (
+    calibration_id      INTEGER PRIMARY KEY AUTOINCREMENT,
     wound_id            INTEGER NOT NULL,
-    visit_date          TEXT NOT NULL,          -- ISO format: YYYY-MM-DD HH:MM:SS
-    original_image_path TEXT NOT NULL,
-    mask_path           TEXT,
-    overlay_path        TEXT,
-    pixel_area          INTEGER,
-    area_cm2            REAL,
-    color_distribution  TEXT,                   -- JSON, e.g. {"red":60,"yellow":30,"black":10}
-    doctor_notes        TEXT,
+    pixels_per_cm_x     REAL NOT NULL,
+    pixels_per_cm_y     REAL NOT NULL,
+    calibration_status  TEXT NOT NULL DEFAULT 'valid',   -- e.g. valid / needs_review / invalid
+    reference_length_cm REAL NOT NULL,
+    reference_width_cm  REAL NOT NULL,
+    created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+    is_active           INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     FOREIGN KEY (wound_id) REFERENCES wounds(wound_id) ON DELETE CASCADE
 );
 
--- One calibration profile per visit (1:1)
-CREATE TABLE IF NOT EXISTS calibration_profiles (
-    calibration_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    visit_id       INTEGER NOT NULL UNIQUE,
-    method         TEXT,
-    status         TEXT,
-    pixels_per_cm  REAL,
-    FOREIGN KEY (visit_id) REFERENCES visits(visit_id) ON DELETE CASCADE
+-- Only ONE active clinic calibration profile per wound.
+-- To recalibrate: set the old profile is_active = 0, then insert a new one.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_calibration_per_wound
+    ON calibration_profiles(wound_id) WHERE is_active = 1;
+
+CREATE TABLE IF NOT EXISTS visits (
+    visit_id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    wound_id             INTEGER NOT NULL,
+    visit_date           TEXT NOT NULL,          -- ISO format: YYYY-MM-DD HH:MM:SS
+    capture_method       TEXT NOT NULL CHECK (capture_method IN ('home', 'clinic')),
+    calibration_method   TEXT NOT NULL DEFAULT 'none'
+                         CHECK (calibration_method IN ('coin', 'doctor_measurement', 'none')),
+    calibration_status   TEXT,                   -- status of the calibration used for THIS visit
+    clinic_calibration_id INTEGER,               -- profile used (clinic visits only) -> audit trail
+    original_image_path  TEXT NOT NULL,
+    mask_path            TEXT,
+    overlay_path         TEXT,
+    pixel_area           INTEGER,
+    area_cm2             REAL,
+    color_distribution   TEXT,                   -- JSON, e.g. {"red":60,"yellow":30,"black":10}
+    doctor_notes         TEXT,
+    FOREIGN KEY (wound_id) REFERENCES wounds(wound_id) ON DELETE CASCADE,
+    FOREIGN KEY (clinic_calibration_id) REFERENCES calibration_profiles(calibration_id) ON DELETE SET NULL,
+    -- A home visit never uses the clinic profile; it uses coin calibration (or none)
+    CHECK (capture_method <> 'home' OR clinic_calibration_id IS NULL),
+    CHECK (capture_method <> 'home' OR calibration_method IN ('coin', 'none'))
 );
+
+-- A visit can only reference a calibration profile that belongs to the SAME wound
+CREATE TRIGGER IF NOT EXISTS trg_visit_calibration_same_wound_ins
+BEFORE INSERT ON visits
+WHEN NEW.clinic_calibration_id IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'Calibration profile belongs to a different wound')
+    WHERE (SELECT wound_id FROM calibration_profiles
+           WHERE calibration_id = NEW.clinic_calibration_id) IS NOT NEW.wound_id;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_visit_calibration_same_wound_upd
+BEFORE UPDATE OF wound_id, clinic_calibration_id ON visits
+WHEN NEW.clinic_calibration_id IS NOT NULL
+BEGIN
+    SELECT RAISE(ABORT, 'Calibration profile belongs to a different wound')
+    WHERE (SELECT wound_id FROM calibration_profiles
+           WHERE calibration_id = NEW.clinic_calibration_id) IS NOT NEW.wound_id;
+END;
 
 -- Indexes for common lookups
 CREATE INDEX IF NOT EXISTS idx_patients_name ON patients(name);
 CREATE INDEX IF NOT EXISTS idx_wounds_patient ON wounds(patient_id);
+CREATE INDEX IF NOT EXISTS idx_calibration_wound ON calibration_profiles(wound_id);
 CREATE INDEX IF NOT EXISTS idx_visits_wound_date ON visits(wound_id, visit_date);
 CREATE INDEX IF NOT EXISTS idx_doctor_patient_patient ON doctor_patient(patient_id);
 
