@@ -17,35 +17,43 @@ DEVICE = torch.device(
 )
 
 MODEL_PATH = Path("models/best_model.pth")
-
 IMAGE_SIZE = 512
 
+# Cached model instance
+_MODEL = None
+
 
 # =========================
-# 2. Load trained model
+# 2. Load trained model once
 # =========================
 
-def load_model():
+def load_model(force_reload=False):
+    global _MODEL
 
-    model = build_model()
+    if _MODEL is not None and not force_reload:
+        return _MODEL
 
     if not MODEL_PATH.exists():
         raise FileNotFoundError(
             f"Model checkpoint not found: {MODEL_PATH}"
         )
 
-    model.load_state_dict(
-        torch.load(
-            MODEL_PATH,
-            map_location=DEVICE,
-            weights_only=True
-        )
+    model = build_model()
+
+    state_dict = torch.load(
+        MODEL_PATH,
+        map_location=DEVICE,
+        weights_only=True
     )
+
+    model.load_state_dict(state_dict)
 
     model = model.to(DEVICE)
     model.eval()
 
-    return model
+    _MODEL = model
+
+    return _MODEL
 
 
 # =========================
@@ -94,9 +102,10 @@ def preprocess_image(image_path):
 # =========================
 
 @torch.no_grad()
-def predict(image_path):
+def predict(image_path, model=None):
 
-    model = load_model()
+    if model is None:
+        model = load_model()
 
     image_tensor, original_size = preprocess_image(
         image_path
@@ -112,10 +121,8 @@ def predict(image_path):
 
     mask = predicted_mask.squeeze().cpu().numpy()
 
-    # Convert binary mask to visible black/white image
     mask = (mask * 255).astype(np.uint8)
 
-    # Resize mask back to original image dimensions
     mask_image = Image.fromarray(mask)
 
     mask_image = mask_image.resize(
@@ -138,7 +145,12 @@ if __name__ == "__main__":
 
     print("Loading trained model...")
 
-    result_mask = predict(image_path)
+    model = load_model()
+
+    result_mask = predict(
+        image_path,
+        model=model
+    )
 
     output_dir = Path("outputs")
     output_dir.mkdir(exist_ok=True)

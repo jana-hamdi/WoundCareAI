@@ -2,6 +2,9 @@
 import os
 from pathlib import Path
 
+import uuid
+import shutil
+
 import numpy as np
 from PIL import Image
 from dotenv import load_dotenv
@@ -11,7 +14,10 @@ from src.predict import predict
 from src.coin_measurement import measure_coin
 from src.analysis import analyze_wound_area
 from src.color_analysis import analyze_color_distribution
-from src.doctor_calibration import calibrate_with_doctor_measurements
+from src.doctor_calibration import (
+    create_clinic_calibration,
+    calculate_area_with_saved_calibration
+)
 
 
 MODEL_ID = "coin-vwpuw/2"
@@ -94,7 +100,9 @@ def analyze_wound_image(
     image_path,
     calibration_method="coin",
     doctor_length_cm=None,
-    doctor_width_cm=None
+    doctor_width_cm=None,
+    clinic_calibration_profile=None,
+    camera_setup_id=None
 ):
     image_path = Path(image_path)
 
@@ -105,18 +113,23 @@ def analyze_wound_image(
     image = Image.open(image_path).convert("RGB")
     image_array = np.array(image)
 
-    # 2. Run wound segmentation on the FULL image
+    # 2. Run wound segmentation
     mask_image = predict(image_path)
     mask_array = np.array(mask_image)
 
     if mask_array.shape != image_array.shape[:2]:
-        raise ValueError("Image and predicted mask dimensions do not match.")
+        raise ValueError(
+            "Image and predicted mask dimensions do not match."
+        )
 
-    mask_array = np.where(mask_array > 0, 255, 0).astype(np.uint8)
+    mask_array = np.where(
+        mask_array > 0, 255, 0
+    ).astype(np.uint8)
 
     coin_result = None
+    calibration_profile = None
 
-    # 3. Coin detection and calibration
+    # 3. Calibration
     if calibration_method == "coin":
 
         coin_prediction = detect_coin(image_path)
@@ -126,7 +139,6 @@ def analyze_wound_image(
             coin_prediction
         )
 
-        # Exclude coin area from the predicted wound mask
         exclusion_mask = create_coin_exclusion_mask(
             image.size,
             coin_prediction
@@ -146,18 +158,54 @@ def analyze_wound_image(
 
     elif calibration_method == "doctor":
 
-        if doctor_length_cm is None or doctor_width_cm is None:
-            raise ValueError(
-                "Doctor length and width measurements are required."
+        if clinic_calibration_profile is not None:
+
+            # Follow-up visit: reuse saved clinic profile
+            profile_camera_id = clinic_calibration_profile.get(
+                "camera_setup_id"
             )
 
-        area_result = calibrate_with_doctor_measurements(
-            mask_array,
-            doctor_length_cm,
-            doctor_width_cm
-        )
+            if (
+                camera_setup_id is not None
+                and profile_camera_id is not None
+                and camera_setup_id != profile_camera_id
+            ):
+                raise ValueError(
+                    "Calibration profile does not match this camera setup."
+                )
 
-        calibration_status = "approximate"
+            calibration_profile = clinic_calibration_profile
+
+            area_result = calculate_area_with_saved_calibration(
+                mask_array,
+                clinic_calibration_profile
+            )
+
+        else:
+
+            # First clinic visit: create a new profile
+            if (
+                doctor_length_cm is None
+                or doctor_width_cm is None
+            ):
+                raise ValueError(
+                    "Doctor measurements are required "
+                    "to create the first clinic calibration profile."
+                )
+
+            calibration_profile = create_clinic_calibration(
+                mask_array,
+                doctor_length_cm,
+                doctor_width_cm,
+                camera_setup_id=camera_setup_id
+            )
+
+            area_result = calculate_area_with_saved_calibration(
+                mask_array,
+                calibration_profile
+            )
+
+        calibration_status = area_result["calibration_status"]
 
     elif calibration_method == "none":
 
@@ -173,13 +221,18 @@ def analyze_wound_image(
         mask_array
     )
 
-    # 5. Save outputs
+    
+    # 5. Save all visit files with unique filenames
     output_dir = Path("outputs")
     output_dir.mkdir(exist_ok=True)
 
-    mask_path = output_dir / "wound_mask.png"
-    overlay_path = output_dir / "wound_overlay.png"
+    visit_id = uuid.uuid4().hex
 
+    original_image_path = output_dir / f"{visit_id}_original{image_path.suffix.lower()}"
+    mask_path = output_dir / f"{visit_id}_wound_mask.png"
+    overlay_path = output_dir / f"{visit_id}_wound_overlay.png"
+
+    shutil.copy2(image_path, original_image_path)
     Image.fromarray(mask_array).save(mask_path)
 
     overlay = image_array.copy()
@@ -195,11 +248,14 @@ def analyze_wound_image(
     Image.fromarray(overlay).save(overlay_path)
 
     return {
+        "original_image_path": str(original_image_path),
+        "visit_id": visit_id,
         "pixel_area": area_result["pixel_area"],
         "area_cm2": area_result["area_cm2"],
         "calibration_method": calibration_method,
         "calibration_status": calibration_status,
         "coin_result": coin_result,
+        "clinic_calibration_profile": calibration_profile,
         "color_distribution": color_result["color_distribution"],
         "mask_path": str(mask_path),
         "overlay_path": str(overlay_path)
