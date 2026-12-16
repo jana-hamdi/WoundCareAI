@@ -14,20 +14,23 @@ def run_ai_analysis(
     doctor_width_cm=None
 ):
     """
-    Run wound analysis through the AI service.
+    Run wound analysis using the AI engine.
 
     Args:
-        image_path: Path of the uploaded wound image.
-        calibration_method: "coin", "doctor", or "none".
-        doctor_length_cm: Wound length measured by the doctor.
-        doctor_width_cm: Wound width measured by the doctor.
+        image_path: Path to the uploaded wound image.
+        calibration_method: coin, doctor, or none.
+        doctor_length_cm: Doctor-measured wound length.
+        doctor_width_cm: Doctor-measured wound width.
 
     Returns:
-        Dictionary containing the AI analysis results.
+        dict: AI analysis result.
 
     Raises:
-        AIServiceError: If the AI analysis fails.
+        AIServiceError: If analysis fails or returns invalid data.
     """
+
+    if not image_path:
+        raise AIServiceError("Image path is required.")
 
     try:
         result = analyze_wound_image(
@@ -48,6 +51,8 @@ def run_ai_analysis(
         raise
 
     except Exception as error:
+        # Keep the original exception for internal debugging.
+        # Do not expose internal paths or technical details to users.
         raise AIServiceError(
-            f"Wound analysis failed: {error}"
+            "Wound analysis failed."
         ) from error
