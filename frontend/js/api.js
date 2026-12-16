@@ -11,20 +11,13 @@ async function apiRequest(path, options = {}) {
     });
 
     const contentType = response.headers.get('content-type') || '';
-    let data = {};
-
-    if (contentType.includes('application/json')) {
-        data = await response.json();
-    } else {
-        const text = await response.text();
-        data = { message: text };
-    }
+    const data = contentType.includes('application/json')
+        ? await response.json()
+        : { message: await response.text() };
 
     if (!response.ok) {
         throw new Error(
-            data.message ||
-            data.error ||
-            `Request failed (${response.status})`
+            data.message || data.error || `Request failed (${response.status})`
         );
     }
 
@@ -44,9 +37,28 @@ function formatDate(value) {
 
     const date = new Date(value);
 
-    if (Number.isNaN(date.getTime())) {
-        return value;
-    }
+    if (Number.isNaN(date.getTime())) return String(value);
 
     return date.toLocaleDateString();
+}
+
+function getVisitKind(visit) {
+    return visit.capture_method === 'doctor_camera' ||
+           visit.calibration_method === 'doctor'
+        ? 'clinic'
+        : 'home';
+}
+
+function getImageUrl(visit, type) {
+    const fields = {
+        original: ['original_image_url', 'original_url'],
+        mask: ['mask_url'],
+        overlay: ['overlay_url']
+    };
+
+    for (const field of fields[type] || []) {
+        if (visit[field]) return visit[field];
+    }
+
+    return null;
 }
